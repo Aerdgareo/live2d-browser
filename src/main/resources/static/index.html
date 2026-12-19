@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live2D 模型浏览器</title>
+<link rel="stylesheet" href="./live2d/waifu.css">
+<style>
+    :root {
+        --bg: #f6f5f8;
+        --panel: #ffffff;
+        --line: #e8e6ee;
+        --ink: #22242c;
+        --ink-2: #5d6270;
+        --ink-3: #9aa0ae;
+        --accent: #5b6bd6;
+        --accent-soft: #eef0fd;
+        --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+        overflow: hidden;
+    }
+
+    .top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+        flex-shrink: 0;
+    }
+
+    .brand { font-weight: 700; font-size: 15px; white-space: nowrap; }
+
+    .brand small {
+        display: block;
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--ink-3);
+        margin-top: 2px;
+    }
+
+    #search {
+        flex: 1;
+        max-width: 340px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #faf9fc;
+        font-size: 13px;
+        outline: none;
+    }
+
+    #search:focus { border-color: #cfcbd9; background: #fff; }
+
+    .ghost {
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink-2);
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    .ghost:hover { border-color: #d7d3e0; color: var(--ink); }
+
+    .cart-btn {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(91, 107, 214, .35);
+        background: var(--accent-soft);
+        color: #3e4aa6;
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .cart-btn:hover { background: #e4e8fc; }
+
+    .cart-count {
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 11px;
+    }
+
+    main { flex: 1; display: flex; min-height: 0; }
+
+    .list {
+        width: 360px;
+        flex-shrink: 0;
+        background: var(--panel);
+        border-right: 1px solid var(--line);
+        overflow-y: auto;
+        padding: 10px;
+    }
+
+    .item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 10px;
+        border-radius: 10px;
+    }
+
+    .item:hover { background: #f7f6fa; }
+    .item.active { background: var(--accent-soft); }
+
+    .group {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        margin-top: 4px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--ink-2);
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .group:hover { background: #f2f1f6; color: var(--ink); }
+
+    .group-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .group-count { color: var(--ink-3); font-weight: 400; }
+
+    .group .caret {
+        color: var(--ink-3);
+        font-size: 11px;
+        transition: transform .15s ease;
+    }
+
+    .group.open .caret { transform: rotate(90deg); }
+
+    .group-items {
+        margin: 2px 0 6px 10px;
+        padding-left: 6px;
+        border-left: 1px solid #f0eef4;
+    }
+
+    .meta { flex: 1; min-width: 0; cursor: pointer; }
+
+    .name {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .dir {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        color: var(--ink-3);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .mini {
+        flex-shrink: 0;
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink-2);
+        font-size: 12px;
+        padding: 5px 9px;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .mini:hover { border-color: var(--accent); color: var(--accent); }
+    .mini.on { border-color: rgba(91, 107, 214, .4); background: var(--accent-soft); color: #3e4aa6; }
+    .mini.danger:hover { border-color: #c0392b; color: #c0392b; }
+
+    .empty {
+        padding: 24px 12px;
+        color: var(--ink-3);
+        font-size: 13px;
+        text-align: center;
+    }
+
+    .empty-guide {
+        margin: 18px 8px;
+        padding: 16px 16px 18px;
+        border: 1px dashed var(--line);
+        border-radius: 14px;
+        background: #fbfafe;
+        font-size: 13px;
+        color: var(--ink-2);
+        line-height: 1.8;
+    }
+
+    .empty-guide h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink); }
+    .empty-guide p { margin: 4px 0; }
+
+    .empty-guide ul {
+        margin: 4px 0 10px;
+        padding-left: 18px;
+        font-size: 12px;
+        color: var(--ink-2);
+        word-break: break-all;
+    }
+
+    .empty-guide li.missing { color: #b3392b; }
+    .empty-guide .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .empty-guide .ghost,
+    .empty-guide .primary { flex: 0 0 auto; font-size: 12px; padding: 7px 12px; }
+
+    .stage { flex: 1; position: relative; padding: 40px 48px; overflow: hidden; }
+
+    .hint { max-width: 520px; }
+    .hint h1 { margin: 0 0 10px; font-size: 20px; }
+    .hint p { margin: 6px 0; color: var(--ink-2); font-size: 13px; line-height: 1.7; }
+    .hint code {
+        padding: 1px 5px;
+        background: #f1f0f5;
+        border-radius: 5px;
+        font-size: 12px;
+    }
+    .hint .muted { color: var(--ink-3); font-size: 12px; }
+
+    .status {
+        position: absolute;
+        left: 48px;
+        bottom: 24px;
+        font-size: 12px;
+        color: var(--ink-2);
+        background: rgba(255, 255, 255, .92);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+        max-width: 560px;
+        line-height: 1.6;
+        display: none;
+        word-break: break-all;
+    }
+
+    .status.show { display: block; }
+    .status.error { color: #b3392b; border-color: rgba(179, 57, 43, .3); }
+    .status.ok { color: #1f7a4c; border-color: rgba(31, 122, 76, .25); }
+
+    /* ============ 购物车抽屉 ============ */
+    .cart-panel {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 360px;
+        max-width: 92vw;
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+        box-shadow: -20px 0 50px rgba(20, 22, 30, .12);
+        transform: translateX(102%);
+        transition: transform .22s ease;
+        z-index: 40;
+    }
+
+    .cart-panel.open { transform: none; }
+
+    .cart-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .cart-head h2 { margin: 0; font-size: 15px; flex: 1; }
+
+    .cart-items {
+        flex: 1;
+        overflow-y: auto;
+        padding: 8px 12px;
+    }
+
+    .cart-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 6px;
+        border-bottom: 1px solid #f2f0f6;
+    }
+
+    .cart-row .meta { cursor: default; }
+
+    .cart-empty {
+        padding: 40px 12px;
+        text-align: center;
+        color: var(--ink-3);
+        font-size: 13px;
+        line-height: 1.8;
+    }
+
+    .cart-foot {
+        padding: 14px 18px 18px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .cart-actions { display: flex; gap: 8px; }
+
+    .primary {
+        flex: 1;
+        border: 0;
+        background: var(--accent);
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .primary:hover { background: #4a59c4; }
+    .primary:disabled { opacity: .45; cursor: not-allowed; }
+
+    .cart-tip { font-size: 11px; color: var(--ink-3); line-height: 1.6; }
+
+    .export-result {
+        font-size: 12px;
+        color: #1f7a4c;
+        word-break: break-all;
+        line-height: 1.6;
+        display: none;
+    }
+
+    .export-result.show { display: block; }
+
+    /* ============ 库管理弹窗 ============ */
+    dialog {
+        border: 0;
+        border-radius: 16px;
+        padding: 20px 22px;
+        width: 600px;
+        max-width: 92vw;
+        box-shadow: 0 24px 60px rgba(20, 22, 30, .22);
+        color: var(--ink);
+    }
+
+    dialog::backdrop { background: rgba(20, 22, 30, .35); }
+
+    .roots-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
+
+    .roots-head h3 { margin: 0; font-size: 15px; }
+
+    .roots-tip { margin: 0 0 10px; font-size: 12px; color: var(--ink-3); line-height: 1.7; }
+
+    .root-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid #f0eef4;
+        font-size: 13px;
+    }
+
+    .root-row:last-child { border-bottom: 0; }
+
+    .root-path { flex: 1; word-break: break-all; color: var(--ink-2); }
+    .root-tag { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+
+    /* ============ 预览看板娘 ============ */
+    #waifu {
+        left: auto !important;
+        right: 24px;
+        bottom: 0;
+        z-index: 2;
+    }
+
+    #live2d { width: 430px; height: 430px; }
+
+    #waifu-tips {
+        left: auto;
+        right: 10px;
+        margin: -10px 0 0;
+        background: rgba(255, 255, 255, .95);
+        border: 1px solid rgba(91, 107, 214, .18);
+        border-radius: 14px;
+        box-shadow: 0 10px 24px rgba(20, 22, 30, .1);
+        color: var(--ink-2);
+        font-size: 13px;
+        line-height: 22px;
+    }
+</style>
+</head>
+<body>
+<header class="top">
+    <div class="brand">Live2D 模型浏览器<small>本地库预览 · 购物车导出</small></div>
+    <input id="search" type="search" placeholder="搜索角色名 / 目录…" autocomplete="off">
+    <button class="ghost" id="refresh" type="button">重新扫描</button>
+    <button class="ghost" id="importBtn" type="button">导入库</button>
+    <button class="ghost" id="rootsBtn" type="button">管理库</button>
+    <button class="cart-btn" id="cartBtn" type="button">
+        购物车<span class="cart-count" id="cartCount">0</span>
+    </button>
+</header>
+<main>
+    <aside class="list" id="list"></aside>
+    <section class="stage">
+        <div class="hint">
+            <h1>逛库 · 收藏 · 一次导出</h1>
+            <p>点击左侧模型即可在右下角预览，动作和物理会实时播放。</p>
+            <p>「加入购物车」可以连续挑多个模型，挑完在购物车里点「导出到文件夹」，所有模型会被复制到同一个目录。</p>
+            <p>导出的文件夹可以直接拖进清月页面的「我的库」，也可以作为新库导入本页面。</p>
+            <p class="muted" id="rootInfo"></p>
+        </div>
+        <div class="status" id="status"></div>
+    </section>
+</main>
+
+<aside class="cart-panel" id="cartPanel">
+    <div class="cart-head">
+        <h2>模型购物车</h2>
+        <button class="ghost" id="cartClear" type="button">清空</button>
+        <button class="ghost" id="cartClose" type="button">关闭</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="cart-foot">
+        <div class="cart-actions">
+            <button class="primary" id="exportBtn" type="button">导出到文件夹</button>
+            <button class="ghost" id="openExport" type="button" hidden>打开文件夹</button>
+        </div>
+        <p class="cart-tip">导出位置：<span id="exportDir">—</span></p>
+        <p class="export-result" id="exportResult"></p>
+    </div>
+</aside>
+
+<dialog id="rootsDialog">
+    <div class="roots-head">
+        <h3>模型库引用</h3>
+        <button class="ghost" id="rootsClose" type="button">关闭</button>
+    </div>
+    <p class="roots-tip">内置库来自 application.properties 的 <code>library.roots</code> 与项目自带的 library 目录；临时导入的库只记录引用，不会改动磁盘上的文件。</p>
+    <div id="rootsList"></div>
+</dialog>
+
+<script type="module">
+    const params = new URLSearchParams(location.search);
+    const wantedIndex = Number(params.get('m') ?? -1);
+
+    const CART_KEY = 'live2dBrowserCart';
+    const GROUP_KEY = 'live2dBrowserGroups';
+
+    const listEl = document.getElementById('list');
+    const statusEl = document.getElementById('status');
+    const searchEl = document.getElementById('search');
+    const rootInfoEl = document.getElementById('rootInfo');
+    const cartPanel = document.getElementById('cartPanel');
+    const cartItemsEl = document.getElementById('cartItems');
+    const cartCountEl = document.getElementById('cartCount');
+    const exportBtn = document.getElementById('exportBtn');
+    const exportResultEl = document.getElementById('exportResult');
+
+    let allItems = [];
+    let filtered = [];
+    let activeIndex = wantedIndex;
+    let revealActiveGroup = wantedIndex >= 0;
+    let rootsInfo = [];
+    let exportBase = '';
+    let localBase = '';
+    let lastExport = '';
+
+    /** 购物车：[{ id, name, dir }] */
+    let cart = loadCart();
+
+    const groupExpanded = new Map(loadGroupState());
+
+    function loadCart() {
+        try {
+            const data = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+            return Array.isArray(data) ? data.filter(item => item && item.id) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveCart() {
+        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        renderCart();
+    }
+
+    function loadGroupState() {
+        try {
+            return Object.entries(JSON.parse(localStorage.getItem(GROUP_KEY) || '{}'));
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveGroupState() {
+        const data = {};
+        groupExpanded.forEach((value, key) => {
+            data[key] = value;
+        });
+        localStorage.setItem(GROUP_KEY, JSON.stringify(data));
+    }
+
+    function inCart(id) {
+        return cart.some(item => item.id === id);
+    }
+
+    function setStatus(text, kind = '') {
+        if (!text) {
+            statusEl.classList.remove('show', 'error', 'ok');
+            return;
+        }
+        statusEl.textContent = text;
+        statusEl.classList.add('show');
+        statusEl.classList.toggle('error', kind === 'error');
+        statusEl.classList.toggle('ok', kind === 'ok');
+    }
+
+    async function fetchJson(url, options) {
+        const res = await fetch(url, options);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+    }
+
+    /* ---------------- 列表 ---------------- */
+
+    async function loadList(refresh = false) {
+        listEl.innerHTML = '';
+        setStatus('正在扫描模型目录，第一次可能需要几秒…');
+        try {
+            const data = await fetchJson('/library/list' + (refresh ? '?refresh=true' : ''));
+            allItems = data.items.map(item => ({ index: item.index, name: item.name, dir: item.dir, key: item.id }));
+            rootsInfo = data.roots || [];
+            exportBase = data.export || '';
+            localBase = data.local || '';
+            document.getElementById('exportDir').textContent = data.export || '—';
+            rootInfoEl.textContent = '库目录：' + rootsInfo.map(root => root.path).join('；')
+                + '　共扫描到 ' + data.total + ' 个模型';
+            render();
+            setStatus('');
+        } catch (err) {
+            setStatus('加载失败：' + err.message + '（确认浏览器服务已启动）', 'error');
+        }
+    }
+
+    /** 按顶层文件夹分组 */
+    function buildGroups(items) {
+        const map = new Map();
+        for (const item of items) {
+            const top = item.dir.split(/[\\/]/)[0] || '未分类';
+            if (!map.has(top)) {
+                map.set(top, []);
+            }
+            map.get(top).push(item);
+        }
+        return [...map.entries()]
+            .sort((a, b) => a[0].localeCompare(b[0], 'zh'))
+            .map(([key, list]) => ({ key, items: list }));
+    }
+
+    function render() {
+        const keyword = searchEl.value.trim().toLowerCase();
+        filtered = keyword
+            ? allItems.filter(item => (item.name + ' ' + item.dir).toLowerCase().includes(keyword))
+            : allItems.slice();
+
+        listEl.innerHTML = '';
+
+        if (!filtered.length) {
+            if (keyword) {
+                const empty = document.createElement('div');
+                empty.className = 'empty';
+                empty.textContent = '没有匹配的模型';
+                listEl.appendChild(empty);
+            } else {
+                listEl.appendChild(buildEmptyGuide());
+            }
+            return;
+        }
+
+        const groups = buildGroups(filtered);
+        const activeGroupKey = (!keyword && activeIndex >= 0)
+            ? (groups.find(group => group.items.some(item => item.index === activeIndex)) || {}).key
+            : undefined;
+
+        groups.forEach((group, position) => {
+            let expanded = groupExpanded.get(group.key);
+            if (keyword) {
+                expanded = true;
+            } else if (expanded === undefined) {
+                expanded = activeGroupKey ? group.key === activeGroupKey : position === 0;
+                groupExpanded.set(group.key, expanded);
+            } else if (revealActiveGroup && activeGroupKey && group.key === activeGroupKey) {
+                expanded = true;
+                groupExpanded.set(group.key, true);
+            }
+
+            const header = document.createElement('button');
+            header.type = 'button';
+            header.className = 'group' + (expanded ? ' open' : '');
+
+            const name = document.createElement('span');
+            name.className = 'group-name';
+            name.textContent = group.key;
+            const count = document.createElement('span');
+            count.className = 'group-count';
+            count.textContent = group.items.length;
+            const caret = document.createElement('span');
+            caret.className = 'caret';
+            caret.textContent = '▸';
+
+            header.appendChild(name);
+            header.appendChild(count);
+            header.appendChild(caret);
+            header.addEventListener('click', () => {
+                groupExpanded.set(group.key, !groupExpanded.get(group.key));
+                saveGroupState();
+                render();
+            });
+            listEl.appendChild(header);
+
+            if (expanded) {
+                const wrap = document.createElement('div');
+                wrap.className = 'group-items';
+                for (const item of group.items) {
+                    wrap.appendChild(buildItem(item));
+                }
+                listEl.appendChild(wrap);
+            }
+        });
+        revealActiveGroup = false;
+    }
+
+    function buildItem(item) {
+        const row = document.createElement('div');
+        row.className = 'item' + (item.index === activeIndex ? ' active' : '');
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = item.name;
+        const dir = document.createElement('span');
+        dir.className = 'dir';
+        dir.textContent = item.dir;
+        meta.appendChild(name);
+        meta.appendChild(dir);
+        meta.addEventListener('click', () => preview(item));
+
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'mini' + (inCart(item.key) ? ' on' : '');
+        add.textContent = inCart(item.key) ? '已在购物车' : '加入购物车';
+        add.addEventListener('click', () => toggleCart(item));
+
+        row.appendChild(meta);
+        row.appendChild(add);
+        return row;
+    }
+
+    function preview(item) {
+        const next = new URL(location.href);
+        next.searchParams.set('m', String(item.index));
+        location.href = next.toString();
+    }
+
+    /* ---------------- 购物车 ---------------- */
+
+    function toggleCart(item) {
+        if (inCart(item.key)) {
+            cart = cart.filter(entry => entry.id !== item.key);
+            setStatus('已从购物车移除：' + item.name);
+        } else {
+            cart.push({ id: item.key, name: item.name, dir: item.dir });
+            setStatus('已加入购物车：' + item.name + '（共 ' + cart.length + ' 个）', 'ok');
+        }
+        saveCart();
+        render();
+    }
+
+    function renderCart() {
+        cartCountEl.textContent = String(cart.length);
+        exportBtn.disabled = cart.length === 0;
+        cartItemsEl.innerHTML = '';
+
+        if (!cart.length) {
+            const empty = document.createElement('div');
+            empty.className = 'cart-empty';
+            empty.textContent = '购物车还是空的\n在左侧点「加入购物车」挑选模型';
+            empty.style.whiteSpace = 'pre-line';
+            cartItemsEl.appendChild(empty);
+            return;
+        }
+
+        for (const entry of cart) {
+            const row = document.createElement('div');
+            row.className = 'cart-row';
+
+            const meta = document.createElement('div');
+            meta.className = 'meta';
+            const name = document.createElement('span');
+            name.className = 'name';
+            name.textContent = entry.name;
+            const dir = document.createElement('span');
+            dir.className = 'dir';
+            dir.textContent = entry.dir;
+            meta.appendChild(name);
+            meta.appendChild(dir);
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'mini danger';
+            remove.textContent = '移除';
+            remove.addEventListener('click', () => {
+                cart = cart.filter(item => item.id !== entry.id);
+                saveCart();
+                render();
+            });
+
+            row.appendChild(meta);
+            row.appendChild(remove);
+            cartItemsEl.appendChild(row);
+        }
+    }
+
+    async function doExport() {
+        if (!cart.length) {
+            return;
+        }
+        exportBtn.disabled = true;
+        exportBtn.textContent = '导出中…';
+        exportResultEl.classList.remove('show');
+        try {
+            const res = await fetch('/library/export', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids: cart.map(item => item.id) })
+            });
+            const data = await res.json();
+            if (data.ok) {
+                lastExport = data.path || '';
+                document.getElementById('openExport').hidden = !lastExport;
+                exportResultEl.textContent = data.message;
+                exportResultEl.classList.add('show');
+                setStatus(data.message, 'ok');
+            } else {
+                setStatus(data.message || '导出失败', 'error');
+            }
+        } catch (err) {
+            setStatus('导出失败：' + err.message, 'error');
+        } finally {
+            exportBtn.disabled = cart.length === 0;
+            exportBtn.textContent = '导出到文件夹';
+        }
+    }
+
+    function openCart(open) {
+        cartPanel.classList.toggle('open', open);
+    }
+
+    /* ---------------- 引导与打开文件夹 ---------------- */
+
+    /** 一个模型都扫不到时，给出可操作的引导 */
+    function buildEmptyGuide() {
+        const box = document.createElement('div');
+        box.className = 'empty-guide';
+
+        const title = document.createElement('h3');
+        title.textContent = '还没有找到模型';
+        box.appendChild(title);
+
+        const tip = document.createElement('p');
+        tip.textContent = '当前扫描的库目录：';
+        box.appendChild(tip);
+
+        const list = document.createElement('ul');
+        if (rootsInfo.length) {
+            for (const root of rootsInfo) {
+                const item = document.createElement('li');
+                item.textContent = root.path + (root.exists ? '' : '（目录不存在）');
+                if (!root.exists) {
+                    item.className = 'missing';
+                }
+                list.appendChild(item);
+            }
+        } else {
+            const item = document.createElement('li');
+            item.textContent = '（没有配置库目录）';
+            list.appendChild(item);
+        }
+        box.appendChild(list);
+
+        const hint = document.createElement('p');
+        hint.textContent = '把模型文件夹放进自带的 library 目录，或者选择已有的模型库文件夹。';
+        box.appendChild(hint);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const localBtn = document.createElement('button');
+        localBtn.type = 'button';
+        localBtn.className = 'ghost';
+        localBtn.textContent = '打开自带模型目录';
+        localBtn.addEventListener('click', () => openFolder(localBase, localBtn));
+        actions.appendChild(localBtn);
+
+        const importBtn = document.createElement('button');
+        importBtn.type = 'button';
+        importBtn.className = 'primary';
+        importBtn.textContent = '选择模型库文件夹';
+        importBtn.addEventListener('click', importLibrary);
+        actions.appendChild(importBtn);
+
+        const refreshBtn = document.createElement('button');
+        refreshBtn.type = 'button';
+        refreshBtn.className = 'ghost';
+        refreshBtn.textContent = '重新扫描';
+        refreshBtn.addEventListener('click', () => loadList(true));
+        actions.appendChild(refreshBtn);
+
+        box.appendChild(actions);
+        return box;
+    }
+
+    /** 让后端在资源管理器里打开文件夹（只允许导出目录 / 自带模型目录） */
+    async function openFolder(path, button) {
+        if (!path) {
+            setStatus('暂时没有可打开的文件夹', 'error');
+            return;
+        }
+        if (button) {
+            button.disabled = true;
+        }
+        try {
+            const data = await fetchJson('/library/open-folder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path })
+            });
+            setStatus(data.message || (data.ok ? '已打开文件夹' : '打开失败'), data.ok ? 'ok' : 'error');
+        } catch (err) {
+            setStatus('打开失败：' + err.message, 'error');
+        } finally {
+            if (button) {
+                button.disabled = false;
+            }
+        }
+    }
+
+    /* ---------------- 预览 ---------------- */
+
+    function loadScript(src) {
+        return new Promise((resolve, reject) => {
+            const el = document.createElement('script');
+            el.type = 'module';
+            el.src = src;
+            el.onload = resolve;
+            el.onerror = reject;
+            document.head.appendChild(el);
+        });
+    }
+
+    async function bootWidget(index) {
+        try {
+            await loadScript('./live2d/waifu-tips.js');
+            if (typeof window.initWidget !== 'function') {
+                throw new Error('initWidget 未加载');
+            }
+            window.initWidget({
+                waifuPath: './live2d/waifu-tips.json',
+                cdnPath: '/library/',
+                modelId: Math.max(0, index),
+                cubism2Path: './live2d/live2d.min.js',
+                cubism5Path: './live2d/core/live2dcubismcore-5.min.js',
+                tools: ['photo', 'quit'],
+                drag: true,
+                logLevel: 'warn'
+            });
+        } catch (err) {
+            setStatus('预览加载失败：' + err.message, 'error');
+        }
+    }
+
+    /* ---------------- 库管理 ---------------- */
+
+    async function importLibrary() {
+        const path = prompt('输入要导入的模型库文件夹路径，例如 D:\\Live2D\\models');
+        if (!path || !path.trim()) {
+            return;
+        }
+        setStatus('正在导入：' + path.trim());
+        try {
+            const data = await fetchJson('/library/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: path.trim() })
+            });
+            setStatus(data.message || (data.ok ? '导入成功' : '导入失败'), data.ok ? 'ok' : 'error');
+            if (data.ok) {
+                await loadList(true);
+            }
+        } catch (err) {
+            setStatus('导入失败：' + err.message, 'error');
+        }
+    }
+
+    async function openRootsDialog() {
+        const box = document.getElementById('rootsList');
+        const dialog = document.getElementById('rootsDialog');
+        box.innerHTML = '';
+        try {
+            const data = await fetchJson('/library/roots');
+            data.roots.forEach(root => {
+                const row = document.createElement('div');
+                row.className = 'root-row';
+
+                const path = document.createElement('span');
+                path.className = 'root-path';
+                path.textContent = root.path;
+                row.appendChild(path);
+
+                const tag = document.createElement('span');
+                tag.className = 'root-tag';
+                tag.textContent = root.exists ? root.tag : '目录不存在';
+                row.appendChild(tag);
+
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'mini danger';
+                if (root.isDefault) {
+                    button.textContent = '内置';
+                    button.disabled = true;
+                } else {
+                    button.textContent = '移除引用';
+                    button.addEventListener('click', () => removeLibraryRoot(root.path, button));
+                }
+                row.appendChild(button);
+                box.appendChild(row);
+            });
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+        } catch (err) {
+            setStatus('读取库列表失败：' + err.message, 'error');
+        }
+    }
+
+    async function removeLibraryRoot(path, button) {
+        if (!confirm('移除该库引用？\n' + path + '\n\n只删除引用，磁盘上的模型文件不会删除。')) {
+            return;
+        }
+        button.disabled = true;
+        try {
+            const data = await fetchJson('/library/remove-root', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path })
+            });
+            setStatus(data.message || (data.ok ? '已移除' : '移除失败'), data.ok ? 'ok' : 'error');
+            if (data.ok) {
+                await openRootsDialog();
+                await loadList(true);
+            }
+        } catch (err) {
+            setStatus('移除失败：' + err.message, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    /* ---------------- 启动 ---------------- */
+
+    async function start() {
+        document.getElementById('refresh').addEventListener('click', () => loadList(true));
+        document.getElementById('importBtn').addEventListener('click', importLibrary);
+        document.getElementById('rootsBtn').addEventListener('click', openRootsDialog);
+        document.getElementById('rootsClose').addEventListener('click', () => {
+            document.getElementById('rootsDialog').close();
+        });
+        document.getElementById('rootsDialog').addEventListener('click', (event) => {
+            if (event.target === event.currentTarget) {
+                event.currentTarget.close();
+            }
+        });
+
+        document.getElementById('cartBtn').addEventListener('click', () => openCart(true));
+        document.getElementById('cartClose').addEventListener('click', () => openCart(false));
+        document.getElementById('cartClear').addEventListener('click', () => {
+            if (!cart.length) return;
+            cart = [];
+            saveCart();
+            render();
+            setStatus('购物车已清空');
+        });
+        exportBtn.addEventListener('click', doExport);
+        document.getElementById('openExport').addEventListener('click', event => {
+            openFolder(lastExport, event.currentTarget);
+        });
+
+        searchEl.addEventListener('input', () => render());
+
+        renderCart();
+        await loadList(false);
+
+        const index = activeIndex >= 0 && activeIndex < allItems.length ? activeIndex : -1;
+        if (index >= 0) {
+            await bootWidget(index);
+        }
+    }
+
+    start();
+</script>
+</body>
+</html>
