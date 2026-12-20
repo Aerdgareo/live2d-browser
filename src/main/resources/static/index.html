@@ -448,6 +448,26 @@
 
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    /* 退出后的提示遮罩 */
+    .bye-cover {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        color: var(--ink-2);
+        background: rgba(255, 255, 255, .96);
+    }
+
+    .bye-cover strong {
+        font-size: 17px;
+        color: var(--ink);
+    }
+
     #live2d { width: 430px; height: 430px; }
 
     #waifu-tips {
@@ -475,6 +495,7 @@
     <button class="cart-btn" id="cartBtn" type="button">
         购物车<span class="cart-count" id="cartCount">0</span>
     </button>
+    <button class="ghost" id="quitBtn" type="button">退出程序</button>
 </header>
 <main>
     <aside class="list" id="list"></aside>
@@ -1243,6 +1264,33 @@
         window.addEventListener('beforeunload', bye);
     }
 
+    /** 页面上的「退出程序」：直接结束本地服务 */
+    function setupQuitButton() {
+        const btn = document.getElementById('quitBtn');
+        if (!btn) {
+            return;
+        }
+        btn.addEventListener('click', async () => {
+            if (!window.confirm('退出后需要重新启动程序才能继续用，确定退出吗？')) {
+                return;
+            }
+            btn.disabled = true;
+            try {
+                await fetch('/app/quit', { method: 'POST' });
+            } catch (e) {
+                // 服务已经关掉了，这里拿不到响应是正常的
+            }
+            const cover = document.createElement('div');
+            cover.className = 'bye-cover';
+            const title = document.createElement('strong');
+            title.textContent = '服务已关闭';
+            const tip = document.createElement('span');
+            tip.textContent = '可以直接关掉这个标签页了。';
+            cover.append(title, tip);
+            document.body.appendChild(cover);
+        });
+    }
+
     /* ---------------- 库管理 ---------------- */
 
     async function importLibrary() {
@@ -1334,6 +1382,7 @@
 
     async function start() {
         setupLifecycle();
+        setupQuitButton();
         document.getElementById('refresh').addEventListener('click', () => loadList(true));
         document.getElementById('importBtn').addEventListener('click', importLibrary);
         document.getElementById('rootsBtn').addEventListener('click', openRootsDialog);
