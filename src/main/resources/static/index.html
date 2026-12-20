@@ -567,7 +567,7 @@
         setStatus('正在扫描模型目录，第一次可能需要几秒…');
         try {
             const data = await fetchJson('/library/list' + (refresh ? '?refresh=true' : ''));
-            allItems = data.items.map(item => ({ index: item.index, name: item.name, dir: item.dir, key: item.id }));
+            allItems = data.items.map(item => ({ index: item.index, name: item.name, dir: item.dir, root: item.root, key: item.id }));
             rootsInfo = data.roots || [];
             exportBase = data.export || '';
             localBase = data.local || '';
@@ -581,19 +581,47 @@
         }
     }
 
-    /** 按顶层文件夹分组 */
+    /** 库的显示名：自带库用固定叫法，导入库取路径最后一级目录 */
+    function libraryLabel(index) {
+        const info = rootsInfo.find(root => root.index === index) || rootsInfo[index];
+        if (!info) {
+            return '未分类';
+        }
+        if (info.isDefault) {
+            return '自带库';
+        }
+        const parts = String(info.path || '').split(/[\\/]/).filter(Boolean);
+        return parts.length ? parts[parts.length - 1] : (info.path || '未分类');
+    }
+
+    /** 库的完整路径，用于悬停提示 */
+    function libraryPath(index) {
+        const info = rootsInfo.find(root => root.index === index) || rootsInfo[index];
+        return info ? (info.path || '') : '';
+    }
+
+    /**
+     * 分组规则分两种情况：
+     * 1. 模型直接放在库根目录下（没有分类子目录）→ 整个库一组，不再按模型文件夹拆开
+     * 2. 库下面还有分类子目录 → 「库 / 分类」一组
+     */
     function buildGroups(items) {
         const map = new Map();
         for (const item of items) {
-            const top = item.dir.split(/[\\/]/)[0] || '未分类';
-            if (!map.has(top)) {
-                map.set(top, []);
+            const lib = libraryLabel(item.root);
+            const parts = String(item.dir || '').split(/[\\/]/).filter(Boolean);
+            const key = parts.length > 1 ? lib + ' / ' + parts[0] : lib;
+            if (!map.has(key)) {
+                map.set(key, { key, root: item.root, items: [] });
             }
-            map.get(top).push(item);
+            map.get(key).items.push(item);
         }
-        return [...map.entries()]
-            .sort((a, b) => a[0].localeCompare(b[0], 'zh'))
-            .map(([key, list]) => ({ key, items: list }));
+        return [...map.values()].sort((a, b) => {
+            if (a.root !== b.root) {
+                return (a.root || 0) - (b.root || 0);
+            }
+            return a.key.localeCompare(b.key, 'zh');
+        });
     }
 
     function render() {
@@ -636,6 +664,7 @@
             const header = document.createElement('button');
             header.type = 'button';
             header.className = 'group' + (expanded ? ' open' : '');
+            header.title = libraryPath(group.root) || group.key;
 
             const name = document.createElement('span');
             name.className = 'group-name';

@@ -37,7 +37,7 @@ import java.util.stream.Stream;
 public class LibraryController {
 
     /** 模型条目：id 为「库序号|相对目录」的 Base64URL 编码 */
-    public record Entry(String id, String name, String dir, String setting) {
+    public record Entry(String id, String name, String dir, String setting, int root) {
     }
 
     public record PathRequest(String path) {
@@ -172,7 +172,8 @@ public class LibraryController {
                     "index", i,
                     "id", e.id(),
                     "name", e.name(),
-                    "dir", e.dir()
+                    "dir", e.dir(),
+                    "root", e.root()
             ));
         }
         return Map.of(
@@ -355,6 +356,7 @@ public class LibraryController {
         for (Path path : roots) {
             boolean builtin = containsPath(builtinRoots, path);
             Map<String, Object> item = new LinkedHashMap<>();
+            item.put("index", list.size());
             item.put("path", path.toString());
             item.put("exists", Files.isDirectory(path));
             item.put("isDefault", builtin);
@@ -469,7 +471,7 @@ public class LibraryController {
                             Entry old = byDir.get(key);
                             if (old == null || fileName.toLowerCase(Locale.ROOT).endsWith(".model3.json")) {
                                 byDir.put(key, new Entry(encodeId(index, rel),
-                                        dir.getFileName().toString(), rel, fileName));
+                                        dir.getFileName().toString(), rel, fileName, index));
                             }
                         });
             }
