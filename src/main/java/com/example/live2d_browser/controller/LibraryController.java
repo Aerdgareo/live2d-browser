@@ -62,7 +62,7 @@ public class LibraryController {
     private volatile List<Entry> cache = List.of();
     private volatile long cachedAt = 0L;
 
-    public LibraryController(@Value("${library.roots:R:/Live2d-model}") String rootsConfig,
+    public LibraryController(@Value("${library.roots:}") String rootsConfig,
                              @Value("${library.local:./library}") String local,
                              @Value("${library.roots-file:}") String rootsFileConfig,
                              @Value("${library.export:./exports}") String export) {

@@ -2,7 +2,7 @@
 
 一个跑在本地的小工具：把散落在硬盘各处的 Live2D 模型集中浏览、实时预览、挑选，最后一次性导出到同一个文件夹。
 
-导出的文件夹可以直接拖进「清月」等 Live2D 看板娘项目的「我的库」，立刻就能用。
+导出的文件夹里每个模型一个子文件夹，可以直接拿去给任意 Live2D 看板娘项目使用。
 
 ## 功能
 
@@ -55,9 +55,9 @@ mvnw.cmd spring-boot:run        # Windows
 
 | 来源 | 位置 |
 | --- | --- |
-| 内置库 | `application.properties` 里的 `library.roots`，默认 `R:/Live2d-model` |
 | 自带目录 | `~/Live2DBrowser/library`（把模型文件夹丢进去即可） |
 | 导入库 | 页面上选择的任意目录，记录在 `~/.live2d-browser-roots.json` |
+| 配置目录 | `application.properties` 里的 `library.roots`，默认留空，多个目录用英文逗号分隔 |
 
 ## 导出的模型去哪了
 
@@ -78,7 +78,7 @@ mvnw.cmd spring-boot:run        # Windows
 | --- | --- | --- |
 | `server.port` | `8090` | 服务端口 |
 | `app.open-browser` | `true` | 启动后是否自动打开浏览器 |
-| `library.roots` | `R:/Live2d-model` | 内置模型库，多个目录用英文逗号分隔 |
+| `library.roots` | （空） | 额外要扫描的模型目录，多个用英文逗号分隔 |
 | `library.local` | `~/Live2DBrowser/library` | 自带模型目录 |
 | `library.export` | `~/Live2DBrowser/exports` | 导出目录 |
 | `library.roots-file` | `~/.live2d-browser-roots.json` | 「导入库」记录的存放位置 |
