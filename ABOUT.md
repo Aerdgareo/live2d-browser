@@ -10,23 +10,25 @@
 
 | 位置 | 内容 | 许可 |
 | --- | --- | --- |
-| `src/main/java/**` | 后端：多库扫描、模型代理、导入库、购物车导出、自动打开浏览器 | MIT |
-| `src/main/resources/application.properties` | 配置 | MIT |
-| `src/main/resources/static/index.html` | 页面与前端逻辑 | MIT |
-| `src/main/resources/static/live2d/waifu-tips.js`、`waifu.css`、`autoload.js`、`chunk/*` | [live2d-widget](https://github.com/stevenjoezhang/live2d-widget) 的运行时 | **GPL-3.0**（原文见该目录下 [LICENSE](src/main/resources/static/live2d/LICENSE)） |
+| `src/main/java/**` | 后端：多库扫描、模型代理、导入库、购物车导出、自动打开浏览器 | GPL-3.0 |
+| `src/main/resources/application.properties` | 配置 | GPL-3.0 |
+| `src/main/resources/static/index.html` | 页面与前端逻辑 | GPL-3.0 |
+| `src/main/resources/static/live2d/waifu-tips.js`、`waifu.css`、`autoload.js`、`chunk/*` | [live2d-widget](https://github.com/stevenjoezhang/live2d-widget) 的运行时 | GPL-3.0（原文见该目录下 [LICENSE](src/main/resources/static/live2d/LICENSE)） |
 | `src/main/resources/static/live2d/core/live2dcubismcore-5.min.js`、`live2d.min.js` | Live2D Cubism Core（官方运行时） | Live2D 专有许可，随应用分发 |
 | [Releases](../../releases) 里的 zip | 免安装版 / jar 版安装包 | 同上 |
 
 ## 许可边界说明
 
-本项目自有代码以 [MIT](LICENSE) 发布；`src/main/resources/static/live2d/` 目录并不是 MIT，而是**逐文件保留原始许可**：
+本项目**整体以 [GPL-3.0](LICENSE) 发布**，覆盖后端、页面以及 `static/live2d/` 下的运行时。要点如下：
 
-1. **live2d-widget 相关文件是 GPL-3.0**。它们的版权归原作者，本项目没有、也无权把它们改标为 MIT。再分发这些文件时必须保留 `static/live2d/LICENSE` 与文件头部的版权信息，并按 GPL-3.0 提供对应源码。
-2. **GPL-3.0 具有传染性**。如果把这些文件与本项目一起作为「组合作品」对外分发，组合作品整体需要满足 GPL-3.0；MIT 只覆盖本仓库中由本项目编写的部分。换句话说：**MIT 不让使用者摆脱 GPL 义务**，只是本项目对自有代码选择了更宽松的条款。
+1. **可以自由使用、修改、再分发**，但再分发（含修改后的版本）必须同样以 GPL-3.0 授权，并提供完整对应源码。本项目源码始终公开在仓库里，正常使用不受影响。
+2. **live2d-widget 相关文件的版权归原作者**，本项目保留了文件头部的版权信息与 `static/live2d/LICENSE` 原文，没有改标许可。
 3. **Live2D Cubism Core 不能单独再分发**，只能作为应用的一部分随附；使用它还需遵守 [Live2D 专有软件许可协议](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_cn.html)。
 4. **模型文件不随本仓库分发**。仓库里的 `library/` 目录为空，模型版权归各自的作者，本工具只负责扫描与复制用户本地的文件。
 
-> 如果你打算把这个项目（含 `static/live2d`）再分发或商用，请先确认上述 GPL-3.0 与 Live2D 专有许可的约束；只想用后端那套扫描/导出逻辑的话，MIT 部分可以单独取用。
+> 想闭源商用的话，这个许可组合不合适：GPL-3.0 要求开源，Cubism Core 另有专有条款。那种场景需要先替换掉 `static/live2d/` 的运行时并单独取得 Live2D 的商业授权。
+
+> 如果你打算把这个项目（含 `static/live2d`）再分发或商用，请先确认上述 GPL-3.0 与 Live2D 专有许可的约束。
 
 ## 第三方组件
 

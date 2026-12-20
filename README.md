@@ -122,10 +122,10 @@ src/main/resources/
 
 ## License
 
-[MIT](LICENSE)：仅覆盖本仓库中由本项目编写的代码。
+[GPL-3.0](LICENSE)。本项目整体以 GNU General Public License v3.0 发布：可以自由使用、修改、再分发，但再分发时需同样以 GPL-3.0 开源并提供完整源码。
 
-`src/main/resources/static/live2d/` 不属于 MIT：其中的 Live2D Widget 运行时来自 [live2d-widget](https://github.com/stevenjoezhang/live2d-widget)，遵循其原始 **GPL-3.0** 许可（见该目录下的 [LICENSE](src/main/resources/static/live2d/LICENSE)），Cubism Core 归 Live2D Inc. 所有。
+`src/main/resources/static/live2d/` 中的 Live2D Widget 运行时来自 [live2d-widget](https://github.com/stevenjoezhang/live2d-widget)，原本就是 GPL-3.0，与本项目许可一致；Live2D Cubism Core 归 Live2D Inc. 所有，随应用分发需遵守其专有许可。
 
-第三方组件、许可边界与再分发注意事项见 [ABOUT.md](ABOUT.md)。
+第三方组件、致谢与再分发注意事项见 [ABOUT.md](ABOUT.md)。
 
 Live2D Cubism Core 使用前请阅读 [Live2D 官方许可](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_cn.html)。
