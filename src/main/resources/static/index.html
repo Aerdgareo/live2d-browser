@@ -171,6 +171,11 @@
         border-left: 1px solid #f0eef4;
     }
 
+    /* 层级越深字号略小、缩进更明显，避免深层分类看着和库同级 */
+    .group-items .group-items .group { font-size: 11.5px; }
+    .group-items .group-items .group-items .group { font-size: 11px; }
+    .group-items .group-items .group-items .group-items { border-left-color: #f4f2f8; }
+
     .meta { flex: 1; min-width: 0; cursor: pointer; }
 
     .name {
@@ -575,6 +580,7 @@
             rootInfoEl.textContent = '库目录：' + rootsInfo.map(root => root.path).join('；')
                 + '　共扫描到 ' + data.total + ' 个模型';
             render();
+            restoreListScroll();
             setStatus('');
         } catch (err) {
             setStatus('加载失败：' + err.message + '（确认浏览器服务已启动）', 'error');
@@ -601,27 +607,87 @@
     }
 
     /**
-     * 分组规则分两种情况：
-     * 1. 模型直接放在库根目录下（没有分类子目录）→ 整个库一组，不再按模型文件夹拆开
-     * 2. 库下面还有分类子目录 → 「库 / 分类」一组
+     * 把模型组织成「库 → 目录层级」的树：
+     * - 模型直接放在库根目录 → 库下面直接是模型，不再每个模型单独成组
+     * - 模型放在分类目录里 → 每一级目录都是一个可折叠的分类，逐层缩进
+     * 路径最后一段是模型自己的目录，因此只把前面的目录设为分类节点。
      */
-    function buildGroups(items) {
-        const map = new Map();
+    function buildTree(items) {
+        const libs = new Map();
         for (const item of items) {
-            const lib = libraryLabel(item.root);
+            let node = libs.get(item.root);
+            if (!node) {
+                node = {
+                    key: 'lib:' + item.root,
+                    label: libraryLabel(item.root),
+                    path: libraryPath(item.root) || libraryLabel(item.root),
+                    root: item.root,
+                    depth: 0,
+                    count: 0,
+                    items: [],
+                    folders: new Map()
+                };
+                libs.set(item.root, node);
+            }
+            node.count++;
+
             const parts = String(item.dir || '').split(/[\\/]/).filter(Boolean);
-            const key = parts.length > 1 ? lib + ' / ' + parts[0] : lib;
-            if (!map.has(key)) {
-                map.set(key, { key, root: item.root, items: [] });
+            let cursor = node;
+            for (let i = 0; i < parts.length - 1; i++) {
+                let child = cursor.folders.get(parts[i]);
+                if (!child) {
+                    child = {
+                        key: cursor.key + '|' + parts[i],
+                        label: parts[i],
+                        path: parts.slice(0, i + 1).join(' / '),
+                        root: item.root,
+                        depth: i + 1,
+                        count: 0,
+                        items: [],
+                        folders: new Map()
+                    };
+                    cursor.folders.set(parts[i], child);
+                }
+                child.count++;
+                cursor = child;
             }
-            map.get(key).items.push(item);
+            cursor.items.push(item);
         }
-        return [...map.values()].sort((a, b) => {
-            if (a.root !== b.root) {
-                return (a.root || 0) - (b.root || 0);
+        return [...libs.values()].sort((a, b) => (a.root || 0) - (b.root || 0));
+    }
+
+    /** 预览中的模型是否在这条分支下 */
+    function onActivePath(node) {
+        if (activeIndex < 0) {
+            return false;
+        }
+        if (node.items.some(item => item.index === activeIndex)) {
+            return true;
+        }
+        for (const child of node.folders.values()) {
+            if (onActivePath(child)) {
+                return true;
             }
-            return a.key.localeCompare(b.key, 'zh');
-        });
+        }
+        return false;
+    }
+
+    function isExpanded(node, searching) {
+        if (searching) {
+            return true;
+        }
+        let expanded = groupExpanded.get(node.key);
+        if (expanded === undefined) {
+            // 默认展开库一级；单链分类（只有一层子目录）也顺手展开；当前模型所在分支始终展开
+            expanded = node.depth === 0
+                || (node.folders.size === 1 && node.items.length === 0)
+                || onActivePath(node);
+            groupExpanded.set(node.key, expanded);
+        } else if (revealActiveGroup && onActivePath(node)) {
+            expanded = true;
+            groupExpanded.set(node.key, true);
+        }
+        return expanded;
     }
 
     function render() {
@@ -644,58 +710,56 @@
             return;
         }
 
-        const groups = buildGroups(filtered);
-        const activeGroupKey = (!keyword && activeIndex >= 0)
-            ? (groups.find(group => group.items.some(item => item.index === activeIndex)) || {}).key
-            : undefined;
-
-        groups.forEach((group, position) => {
-            let expanded = groupExpanded.get(group.key);
-            if (keyword) {
-                expanded = true;
-            } else if (expanded === undefined) {
-                expanded = activeGroupKey ? group.key === activeGroupKey : position === 0;
-                groupExpanded.set(group.key, expanded);
-            } else if (revealActiveGroup && activeGroupKey && group.key === activeGroupKey) {
-                expanded = true;
-                groupExpanded.set(group.key, true);
-            }
-
-            const header = document.createElement('button');
-            header.type = 'button';
-            header.className = 'group' + (expanded ? ' open' : '');
-            header.title = libraryPath(group.root) || group.key;
-
-            const name = document.createElement('span');
-            name.className = 'group-name';
-            name.textContent = group.key;
-            const count = document.createElement('span');
-            count.className = 'group-count';
-            count.textContent = group.items.length;
-            const caret = document.createElement('span');
-            caret.className = 'caret';
-            caret.textContent = '▸';
-
-            header.appendChild(name);
-            header.appendChild(count);
-            header.appendChild(caret);
-            header.addEventListener('click', () => {
-                groupExpanded.set(group.key, !groupExpanded.get(group.key));
-                saveGroupState();
-                render();
-            });
-            listEl.appendChild(header);
-
-            if (expanded) {
-                const wrap = document.createElement('div');
-                wrap.className = 'group-items';
-                for (const item of group.items) {
-                    wrap.appendChild(buildItem(item));
-                }
-                listEl.appendChild(wrap);
-            }
-        });
+        const roots = buildTree(filtered);
+        for (const root of roots) {
+            buildGroupNode(root, Boolean(keyword), listEl);
+        }
         revealActiveGroup = false;
+    }
+
+    /** 递归渲染库 / 分类节点，子分类和模型都放进缩进容器里形成层级 */
+    function buildGroupNode(node, searching, container) {
+        const expanded = isExpanded(node, searching);
+
+        const header = document.createElement('button');
+        header.type = 'button';
+        header.className = 'group' + (expanded ? ' open' : '');
+        header.title = node.path || node.label;
+
+        const name = document.createElement('span');
+        name.className = 'group-name';
+        name.textContent = node.label;
+        const count = document.createElement('span');
+        count.className = 'group-count';
+        count.textContent = node.count;
+        const caret = document.createElement('span');
+        caret.className = 'caret';
+        caret.textContent = '▸';
+
+        header.append(name, count, caret);
+        header.addEventListener('click', () => {
+            groupExpanded.set(node.key, !isExpanded(node, searching));
+            saveGroupState();
+            render();
+        });
+        container.appendChild(header);
+
+        if (!expanded) {
+            return;
+        }
+
+        const wrap = document.createElement('div');
+        wrap.className = 'group-items';
+        container.appendChild(wrap);
+
+        const folders = [...node.folders.values()]
+            .sort((a, b) => a.label.localeCompare(b.label, 'zh'));
+        for (const folder of folders) {
+            buildGroupNode(folder, searching, wrap);
+        }
+        for (const item of node.items) {
+            wrap.appendChild(buildItem(item));
+        }
     }
 
     function buildItem(item) {
@@ -726,9 +790,32 @@
     }
 
     function preview(item) {
+        // 记住列表滚动位置，切完模型回来还停在原处
+        try {
+            sessionStorage.setItem('l2dListScroll', String(listEl.scrollTop));
+        } catch (e) {
+            // 隐私模式下 sessionStorage 可能不可用
+        }
         const next = new URL(location.href);
         next.searchParams.set('m', String(item.index));
         location.href = next.toString();
+    }
+
+    /** 回到列表时把滚动位置还原（等一帧，确保高度已经算好） */
+    function restoreListScroll() {
+        let saved = 0;
+        try {
+            saved = Number(sessionStorage.getItem('l2dListScroll')) || 0;
+            sessionStorage.removeItem('l2dListScroll');
+        } catch (e) {
+            return;
+        }
+        if (!saved) {
+            return;
+        }
+        requestAnimationFrame(() => {
+            listEl.scrollTop = saved;
+        });
     }
 
     /* ---------------- 购物车 ---------------- */
