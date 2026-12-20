@@ -410,11 +410,43 @@
 
     /* ============ 预览看板娘 ============ */
     #waifu {
-        left: auto !important;
+        left: auto;
         right: 24px;
         bottom: 0;
         z-index: 2;
     }
+
+    /* 模型加载提示 */
+    .model-loading {
+        position: fixed;
+        left: 58%;
+        top: 50%;
+        z-index: 6;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 18px;
+        font-size: 13px;
+        color: var(--ink-2);
+        background: rgba(255, 255, 255, .94);
+        border: 1px solid rgba(91, 107, 214, .18);
+        border-radius: 12px;
+        box-shadow: 0 18px 36px -22px rgba(20, 22, 30, .55);
+        transform: translate(-50%, -50%);
+    }
+
+    .model-loading[hidden] { display: none; }
+
+    .spinner {
+        width: 15px;
+        height: 15px;
+        border: 2px solid rgba(91, 107, 214, .22);
+        border-top-color: #5b6bd6;
+        border-radius: 50%;
+        animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     #live2d { width: 430px; height: 430px; }
 
@@ -433,6 +465,7 @@
 </style>
 </head>
 <body>
+<div class="model-loading" id="modelLoading" hidden><span class="spinner"></span><span id="modelLoadingText">正在加载模型…</span></div>
 <header class="top">
     <div class="brand">Live2D 模型浏览器<small>本地库预览 · 购物车导出</small></div>
     <input id="search" type="search" placeholder="搜索角色名 / 目录…" autocomplete="off">
@@ -451,6 +484,7 @@
             <p>点击左侧模型即可在右下角预览，动作和物理会实时播放。</p>
             <p>「加入购物车」可以连续挑多个模型，挑完在购物车里点「导出到文件夹」，所有模型会被复制到同一个目录。</p>
             <p>导出的文件夹可以再作为新库导入本页面，也可以直接拿去给看板娘项目用。</p>
+            <p class="muted">预览时滚轮可缩放模型，按住模型能拖到任意位置，双击复位。</p>
             <p class="muted" id="rootInfo"></p>
         </div>
         <div class="status" id="status"></div>
@@ -1015,6 +1049,7 @@
     }
 
     async function bootWidget(index) {
+        showModelLoading('正在加载模型…');
         try {
             await loadScript('./live2d/waifu-tips.js');
             if (typeof window.initWidget !== 'function') {
@@ -1027,12 +1062,185 @@
                 cubism2Path: './live2d/live2d.min.js',
                 cubism5Path: './live2d/core/live2dcubismcore-5.min.js',
                 tools: ['photo', 'quit'],
-                drag: true,
+                drag: false,
                 logLevel: 'warn'
             });
+            const waifu = await waitForWaifu();
+            hideModelLoading();
+            if (waifu) {
+                setupPreviewControls(waifu);
+            }
         } catch (err) {
+            hideModelLoading();
             setStatus('预览加载失败：' + err.message, 'error');
         }
+    }
+
+    /* ---------------- 预览：加载提示 / 缩放 / 拖动 ---------------- */
+
+    function showModelLoading(text) {
+        const box = document.getElementById('modelLoading');
+        const label = document.getElementById('modelLoadingText');
+        if (label && text) {
+            label.textContent = text;
+        }
+        if (box) {
+            box.hidden = false;
+        }
+    }
+
+    function hideModelLoading() {
+        const box = document.getElementById('modelLoading');
+        if (box) {
+            box.hidden = true;
+        }
+    }
+
+    /** 等模型真正渲染出来（看板娘被加上 waifu-active 才算加载完成） */
+    function waitForWaifu() {
+        return new Promise(resolve => {
+            const started = Date.now();
+            const timer = setInterval(() => {
+                const waifu = document.getElementById('waifu');
+                if (waifu && waifu.classList.contains('waifu-active')) {
+                    clearInterval(timer);
+                    resolve(waifu);
+                } else if (Date.now() - started > 60000) {
+                    clearInterval(timer);
+                    resolve(waifu || null);
+                }
+            }, 120);
+        });
+    }
+
+    /** 滚轮缩放 + 按住拖动 + 双击复位，位置和缩放在本地记住 */
+    function setupPreviewControls(waifu) {
+        const live2d = document.getElementById('live2d');
+        if (!live2d) {
+            return;
+        }
+
+        const moveTo = (left, top) => {
+            waifu.style.left = left;
+            waifu.style.top = top;
+            waifu.style.right = 'auto';
+            waifu.style.bottom = 'auto';
+        };
+
+        let scale = 1;
+        try {
+            scale = Number(localStorage.getItem('l2dScale')) || 1;
+            const pos = JSON.parse(localStorage.getItem('l2dPos') || 'null');
+            if (pos && pos.left && pos.top) {
+                moveTo(pos.left, pos.top);
+            }
+        } catch (e) {
+            // 本地存储不可用就用默认位置和大小
+        }
+
+        const applyScale = () => {
+            live2d.style.transformOrigin = 'bottom center';
+            live2d.style.transform = 'scale(' + scale + ')';
+        };
+        applyScale();
+
+        live2d.addEventListener('wheel', event => {
+            event.preventDefault();
+            scale = Math.min(2.4, Math.max(0.35, scale - event.deltaY * 0.0012));
+            applyScale();
+            try {
+                localStorage.setItem('l2dScale', String(scale));
+            } catch (e) {
+                // 忽略
+            }
+        }, { passive: false });
+
+        let dragging = false;
+        let moved = false;
+        let startX = 0;
+        let startY = 0;
+        let box = null;
+
+        const onMove = event => {
+            if (!dragging) {
+                return;
+            }
+            const dx = event.clientX - startX;
+            const dy = event.clientY - startY;
+            if (!moved && Math.abs(dx) + Math.abs(dy) < 4) {
+                return;
+            }
+            moved = true;
+            moveTo((box.left + dx) + 'px', (box.top + dy) + 'px');
+        };
+
+        const onUp = () => {
+            if (dragging && moved) {
+                try {
+                    localStorage.setItem('l2dPos', JSON.stringify({ left: waifu.style.left, top: waifu.style.top }));
+                } catch (e) {
+                    // 忽略
+                }
+            }
+            dragging = false;
+            document.removeEventListener('pointermove', onMove);
+            document.removeEventListener('pointerup', onUp);
+            document.removeEventListener('pointercancel', onUp);
+        };
+
+        // 不用 setPointerCapture，否则会把模型自己的点击反应一起吞掉
+        live2d.addEventListener('pointerdown', event => {
+            if (event.button !== 0) {
+                return;
+            }
+            dragging = true;
+            moved = false;
+            startX = event.clientX;
+            startY = event.clientY;
+            box = waifu.getBoundingClientRect();
+            document.addEventListener('pointermove', onMove);
+            document.addEventListener('pointerup', onUp);
+            document.addEventListener('pointercancel', onUp);
+        });
+
+        live2d.addEventListener('dblclick', () => {
+            scale = 1;
+            applyScale();
+            waifu.style.left = 'auto';
+            waifu.style.top = 'auto';
+            waifu.style.right = '24px';
+            waifu.style.bottom = '0';
+            try {
+                localStorage.removeItem('l2dScale');
+                localStorage.removeItem('l2dPos');
+            } catch (e) {
+                // 忽略
+            }
+        });
+    }
+
+    /** 页面打开时报到、关闭时通知后端退出（刷新会立刻重新报到，不会误杀） */
+    function setupLifecycle() {
+        const ping = () => {
+            fetch('/app/alive', { method: 'POST' }).catch(() => {});
+        };
+        ping();
+        setInterval(ping, 20000);
+
+        let sent = false;
+        const bye = () => {
+            if (sent) {
+                return;
+            }
+            sent = true;
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon('/app/bye');
+            } else {
+                fetch('/app/bye', { method: 'POST', keepalive: true }).catch(() => {});
+            }
+        };
+        window.addEventListener('pagehide', bye);
+        window.addEventListener('beforeunload', bye);
     }
 
     /* ---------------- 库管理 ---------------- */
@@ -1125,6 +1333,7 @@
     /* ---------------- 启动 ---------------- */
 
     async function start() {
+        setupLifecycle();
         document.getElementById('refresh').addEventListener('click', () => loadList(true));
         document.getElementById('importBtn').addEventListener('click', importLibrary);
         document.getElementById('rootsBtn').addEventListener('click', openRootsDialog);
