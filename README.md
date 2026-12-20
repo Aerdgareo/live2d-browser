@@ -24,7 +24,13 @@
 
 免安装包自带 Java 运行时，不需要另外装 JDK。
 
-### 方式二：源码运行（需要 JDK 21）
+### 方式二：下载 jar 版（已装 JDK 21 时体积更小）
+
+1. 到 [Releases](../../releases) 下载 `Live2D-Browser-1.0.0-jar.zip`（18 MB）
+2. 解压后双击 `启动.bat`，或执行 `java -jar live2d-browser-0.0.1-SNAPSHOT.jar`
+3. 浏览器打开 <http://127.0.0.1:8090/>
+
+### 方式三：源码运行（需要 JDK 21）
 
 ```bash
 git clone https://github.com/Aerdgareo/live2d-browser.git
